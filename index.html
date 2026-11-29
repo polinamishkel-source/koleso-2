@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Онлайн Колесо Фортуны</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;padding:14px;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+.card{max-width:420px;margin:0 auto;background:#fff;padding:16px;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,.08);text-align:center}
+.badge{display:inline-block;padding:5px 12px;border-radius:99px;font-size:12px;font-weight:bold;background:#dcfce7;color:#166534;margin-bottom:12px}
+.row{display:flex;gap:6px;margin-bottom:14px}
+input{flex:1;padding:12px;border:1px solid #9ca3af;border-radius:10px;font-size:16px;min-width:0}
+button{border:none;border-radius:10px;font-weight:bold;cursor:pointer;touch-action:manipulation}
+.b-add{padding:12px 18px;background:#4f46e5;color:#fff;font-size:18px}
+.b-clr{padding:12px;background:#f3f4f6;color:#111;border:1px solid #d1d5db;font-size:13px}
+.w-box{position:relative;width:280px;height:280px;margin:8px auto;display:flex;align-items:center;justify-content:center}
+.ptr{position:absolute;top:-8px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:26px solid #ef4444;z-index:10}
+#rotor{width:280px;height:280px;border-radius:50%;border:3px solid #9ca3af;background:#e5e7eb;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#rotor svg{width:100%;height:100%;display:block}
+.ph{color:#374151;font-size:15px;font-weight:bold;padding:20px}
+.b-spin{margin-top:14px;padding:14px;width:100%;font-size:18px;background:#16a34a;color:#fff}
+.b-spin:disabled{background:#9ca3af}
+.b-copy{margin-top:10px;padding:12px;width:100%;font-size:14px;background:#0284c7;color:#fff}
+#urlBox{margin-top:8px;width:100%;padding:9px;font-size:12px;border:1px solid #9ca3af;border-radius:8px;background:#f9fafb;color:#111}
+#res{margin-top:12px;font-size:18px;font-weight:bold;min-height:28px;color:#111827}
+#inf{margin-top:4px;font-size:13px;color:#6b7280}
+</style></head><body>
+<div class="card">
+  <div id="badge" class="badge">Комната готова • Онлайн</div>
+  <div class="row">
+    <input id="inp" type="text" placeholder="Введите имя..." onkeydown="if(event.key==='Enter')act('add')">
+    <button class="b-add" type="button" onclick="act('add')">+</button>
+    <button class="b-clr" type="button" onclick="act('clear')">Очистить</button>
+  </div>
+  <div class="w-box"><div class="ptr"></div><div id="rotor"><div class="ph">Добавьте варианты сверху</div></div></div>
+  <button id="sBtn" class="b-spin" type="button" onclick="act('spin')">Крутить для всех</button>
+  <button class="b-copy" type="button" onclick="copyLink()">Скопировать общую ссылку для друзей</button>
+  <input id="urlBox" type="text" readonly onclick="this.setSelectionRange(0,this.value.length)">
+  <div id="res"></div><div id="inf">Осталось: 0</div>
+</div>
+<script>
+var COLS=["#f87171","#fbbf24","#34d399","#60a5fa","#a78bfa","#f472b6","#2dd4bf","#fb923c"],st={items:[],deg:0,res:"",ts:0},tm=null,myUid=Math.random().toString(36).slice(2,9),room="";
+function initRoom(){
+  var q=location.search,i=q.indexOf("room=");
+  if(i!==-1){var s=q.slice(i+5),a=s.indexOf("&");room=a===-1?s:s.slice(0,a)}
+  if(!room){room="koleso_"+Math.random().toString(36).slice(2,10);if(history.replaceState)history.replaceState(null,"",location.origin+location.pathname+"?room="+room)}
+  document.getElementById("urlBox").value=location.origin+location.pathname+"?room="+room;
+}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function render(items,deg){
+  var rt=document.getElementById("rotor");rt.style.transform="rotate("+deg+"deg)";document.getElementById("inf").textContent="Осталось: "+items.length;
+  if(!items.length){rt.style.border="3px solid #9ca3af";rt.style.background="#e5e7eb";rt.innerHTML='<div class="ph">Добавьте варианты сверху</div>';return}
+  rt.style.border="3px solid #fff";rt.style.background="#fff";
+  var n=items.length,p=['<svg viewBox="-140 -140 280 280" xmlns="http://w3.org">'];
+  if(n===1){p.push('<circle cx="0" cy="0" r="140" fill="#f87171"/><text x="0" y="-50" text-anchor="middle" fill="#111" font-size="16" font-weight="bold">'+esc(String(items.slice(0,1)).slice(0,18))+'</text>')}
+  else{var sd=360/n;for(var i=0;i<n;i++){var a1=(i*sd-90)*Math.PI/180,a2=((i+1)*sd-90)*Math.PI/180,x1=(140*Math.cos(a1)).toFixed(2),y1=(140*Math.sin(a1)).toFixed(2),x2=(140*Math.cos(a2)).toFixed(2),y2=(140*Math.sin(a2)).toFixed(2),la=sd>180?1:0,col=COLS[i%COLS.length],cur=items[i],md=(i*sd+sd/2-90).toFixed(2),lb=cur.length>13?cur.slice(0,13)+"…":cur;p.push('<path d="M 0 0 L '+x1+' '+y1+' A 140 140 0 '+la+' 1 '+x2+' '+y2+' Z" fill="'+col+'" stroke="#fff" stroke-width="2"/><text transform="rotate('+md+') translate(124,5)" text-anchor="end" fill="#111" font-size="13" font-weight="bold">'+esc(lb)+'</text>')}}
+  p.push('<circle cx="0" cy="0" r="18" fill="#fff" stroke="#111" stroke-width="2"/></svg>');rt.innerHTML=p.join("")
+}
+function anim(bef,sDeg,tDeg,nxt){
+  if(tm)clearInterval(tm);var rt=document.getElementById("rotor"),btn=document.getElementById("sBtn");btn.disabled=true;document.getElementById("res").textContent="Крутится...";render(bef,sDeg);var t0=Date.now();
+  tm=setInterval(function(){var t=Math.min((Date.now()-t0)/3000,1);rt.style.transform="rotate("+(sDeg+(tDeg-sDeg)*(1-Math.pow(1-t,3)))+"deg)";if(t>=1){clearInterval(tm);tm=null;st=nxt;btn.disabled=false;document.getElementById("res").textContent=st.res;setTimeout(function(){render(st.items,st.deg)},500)}},16)
+}
+function pushEvent(payload){
+  payload.uid=myUid;payload.ts=Date.now();
+  fetch("https://ntfy.sh"+room,{method:"POST",body:JSON.stringify(payload)}).catch(function(){});
+}
+function act(cmd){
+  if(tm)return;
+  var inp=document.getElementById("inp"),val=inp.value.trim();
+  if(cmd==="add"){
+    if(!val)return;inp.value="";
+    st.items.push(val);st.deg=0;st.res="";st.ts=Date.now();
+    render(st.items,0);document.getElementById("res").textContent="";
+    pushEvent({t:"sync",st:st});
+  }else if(cmd==="clear"){
+    st.items=[];st.deg=0;st.res="";st.ts=Date.now();
+    render([],0);document.getElementById("res").textContent="";
+    pushEvent({t:"sync",st:st});
+  }else if(cmd==="spin"&&st.items.length){
+    if(st.items.length===1){
+      var l=st.items.pop();st.res="Выпало: "+l;st.ts=Date.now();
+      render([],st.deg);document.getElementById("res").textContent=st.res;
+      pushEvent({t:"sync",st:st});return;
+    }
+    var bef=st.items.slice(),sD=st.deg,tD=sD+1800+Math.random()*1440,fD=tD%360,sd=360/bef.length,idx=Math.floor(((360-(fD%360))%360)/sd)%bef.length,w=bef[idx],nxtItems=bef.slice();nxtItems.splice(idx,1);
+    var nxt={items:nxtItems,deg:fD,res:"Выпало и удалено: "+w,ts:Date.now()};
+    anim(bef,sD,tD,nxt);
+    pushEvent({t:"spin",bef:bef,sD:sD,tD:tD,nxt:nxt});
+  }
+}
+function listenRoom(){
+  var es=new EventSource("https://ntfy.sh"+room+"/sse?since=all");
+  es.onopen=function(){document.getElementById("badge").textContent="Онлайн • Синхронизировано"};
+  es.onmessage=function(ev){
+    try{
+      var outer=JSON.parse(ev.data);if(!outer.message)return;
+      var m=JSON.parse(outer.message);
+      if(m.t==="ask"&&m.uid!==myUid&&st.items.length){pushEvent({t:"sync",st:st});return}
+      if(m.uid===myUid)return;
+      if(m.t==="sync"&&m.st&&m.st.ts>st.ts){st=m.st;document.getElementById("res").textContent=st.res;render(st.items,st.deg)}
+      else if(m.t==="spin"&&m.nxt&&m.nxt.ts>st.ts){anim(m.bef,m.sD,m.tD,m.nxt)}
+    }catch(e){}
+  };
+  es.onerror=function(){document.getElementById("badge").textContent="Локальный режим (сеть недоступна)"};
+  setTimeout(function(){pushEvent({t:"ask"})},600);
+}
+function copyLink(){var b=document.getElementById("urlBox");b.focus();b.setSelectionRange(0,b.value.length);try{document.execCommand("copy")}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(b.value).catch(function(){});document.getElementById("res").textContent="Общая ссылка скопирована!"}
+initRoom();render([],0);listenRoom();
+</script></body></html>
